@@ -233,9 +233,7 @@ def send_telegram(message: str) -> bool:
     """
     发送 Telegram 消息。
 
-    消息内容只允许包含：
-    - 当前余额
-    - 签到状态
+    消息内容只允许包含签到失败状态。
 
     不发送账号、用户名、User ID 等用户信息。
     """
@@ -2018,9 +2016,7 @@ def run_checkin():
     # 逐账号签到
     # --------------------------------------------------------
 
-    results = []
-
-    success_count = 0
+    failures = []
 
     # 每个站点的账号计数（用于标签序号）
     site_counters = {}
@@ -2058,9 +2054,7 @@ def run_checkin():
             # 只输出阶段码，不输出任何敏感信息
             log(f"{label}: 签到失败（{stage}）")
 
-            results.append(
-                (label, None, stage)
-            )
+            failures.append(f"❌ {label}: 签到失败（{stage}）")
 
             continue
 
@@ -2081,12 +2075,6 @@ def run_checkin():
 
         log(f"{label}: 当前余额 {balance}")
 
-        results.append(
-            (label, balance, "")
-        )
-
-        success_count += 1
-
         # ----------------------------------------------------
         # 多账号时随机间隔，
         # 降低同 IP 连续登录触发 WAF 的概率
@@ -2099,43 +2087,17 @@ def run_checkin():
             )
 
     # --------------------------------------------------------
-    # 汇总 Telegram 通知
+    # 仅在签到失败时推送，任一账号失败则退出码 1
     # --------------------------------------------------------
 
-    message_lines = [
-        "🎁 <b>自动签到通知</b>",
-        "",
-    ]
-
-    for label, balance, stage in results:
-
-        if balance is None:
-
-            message_lines.append(
-                f"❌ {label}: 签到失败（{stage}）"
-            )
-
-        else:
-
-            message_lines.append(
-                f"✅ {label}: 余额 {balance}"
-            )
-
-    message_lines.append("")
-
-    message_lines.append(
-        f"📊 成功 {success_count}/{total}"
-    )
-
-    send_telegram(
-        "\n".join(message_lines)
-    )
-
-    # --------------------------------------------------------
-    # 任一账号失败则退出码 1
-    # --------------------------------------------------------
-
-    if success_count < total:
+    if failures:
+        send_telegram("\n".join([
+            "❌ <b>自动签到失败</b>",
+            "",
+            *failures,
+            "",
+            f"📊 失败 {len(failures)}/{total}",
+        ]))
 
         log("部分账号签到失败")
 
